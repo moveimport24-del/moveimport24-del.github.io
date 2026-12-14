@@ -74,6 +74,54 @@ footer{border-top:1px solid var(--line);padding-block:26px 110px;font-size:14px;
 footer .wrap{display:grid;gap:10px}footer nav{display:flex;flex-wrap:wrap;gap:6px 18px}
 @media (max-width:760px){.demo{grid-template-columns:1fr}.top .btn{display:none}}
 </style>
+<script id="lead-src">
+/* Источник визита: первый и последний заход с метками, хранится 90 дней. Передаётся с заявкой. */
+(function(){
+  var K="fs_src_v1", DAY=864e5, SELF=/(^|\.)(filipp-sites\.ru|moveimport24-del\.github\.io)$/;
+  var KEYS=["utm_source","utm_medium","utm_campaign","utm_content","utm_term","yclid","gclid","fbclid"];
+  function host(u){ try{ return new URL(u).hostname.replace(/^www\./,""); }catch(e){ return ""; } }
+  function read(){ try{ var s=JSON.parse(localStorage.getItem(K)||"null"); if(s&&s.first&&Date.now()-s.first.t<90*DAY) return s; }catch(e){} return null; }
+  function save(s){ try{ localStorage.setItem(K,JSON.stringify(s)); }catch(e){} }
+  var cur={t:Date.now(), land:location.pathname||"/", ref:"", utm:{}}, sig=false, q;
+  try{ q=new URLSearchParams(location.search); }catch(e){ q=null; }
+  if(q) KEYS.forEach(function(k){ var v=q.get(k); if(v){ cur.utm[k]=v.slice(0,100); sig=true; } });
+  var rh=host(document.referrer);
+  if(rh && rh!==location.hostname.replace(/^www\./,"") && !SELF.test(rh)){ cur.ref=rh; sig=true; }
+  var st=read();
+  if(!st) st={first:cur,last:cur}; else if(sig) st.last=cur;
+  save(st);
+  function known(h){
+    var M=[[/(^|\.)(yandex\.[a-z]+|ya\.ru)$/,"Яндекс"],[/(^|\.)google\./,"Google"],[/kwork\.ru$/,"Kwork"],[/avito\.ru$/,"Авито"],
+      [/profi\.ru$/,"Профи.ру"],[/(^|\.)(t\.me|telegram\.(org|me))$/,"Telegram"],[/(^|\.)(vk\.com|vk\.ru)$/,"VK"],
+      [/(^|\.)(wa\.me|whatsapp\.com)$/,"WhatsApp"],[/dzen\.ru$/,"Дзен"],[/(^|\.)bing\.com$/,"Bing"],[/(^|\.)(mail\.ru|go\.mail\.ru)$/,"Mail.ru"]];
+    for(var i=0;i<M.length;i++) if(M[i][0].test(h)) return M[i][1]+" ("+h+")";
+    return h;
+  }
+  function label(v){
+    var u=v.utm||{}, n;
+    if(u.utm_source) n="метка "+[u.utm_source,u.utm_medium,u.utm_campaign,u.utm_content].filter(Boolean).join(" / ");
+    else if(u.yclid) n="Яндекс Директ";
+    else if(u.gclid) n="Google Реклама";
+    else if(v.ref) n=known(v.ref);
+    else n="прямой заход или закладка";
+    if(u.utm_source && u.yclid) n+=" (Директ)";
+    if(!u.utm_source && v.ref && (u.yclid||u.gclid)) n+=", с "+v.ref;
+    return n+" → "+v.land;
+  }
+  window.leadSource=function(){
+    var s=read()||st, a=label(s.first), b=label(s.last);
+    return s.first.t===s.last.t ? a : "первый раз: "+a+"; последний: "+b;
+  };
+  window.leadSrc=function(o){
+    try{
+      var line=window.leadSource(); o.source=line; o.src=read()||st;
+      if(o.text) o.text=String(o.text)+"\n\n📍 Откуда пришёл: "+line;
+      o.details=(o.details?o.details+" · ":"")+"Источник: "+line;
+    }catch(e){}
+    return o;
+  };
+})();
+</script>
 </head>
 <body>
 <header class="top"><div class="wrap"><a class="logo" href="/"><span class="av">Ф</span><span><b>Филипп</b><span>сайты с заявками в Telegram</span></span></a><a class="btn btn-blue" href="/#brief">Рассчитать стоимость</a></div></header>
@@ -223,7 +271,7 @@ footer .wrap{display:grid;gap:10px}footer nav{display:flex;flex-wrap:wrap;gap:6p
     var ctrl = window.AbortController ? new AbortController() : null;
     var to = setTimeout(function(){ if (ctrl) ctrl.abort(); }, 30000);
     fetch(ENDPOINT, { method:"POST", headers:{ "Content-Type":"text/plain;charset=utf-8" }, signal: ctrl ? ctrl.signal : undefined,
-      body: JSON.stringify({ type:"chat", sid:sid, page:location.pathname, messages: msgs.slice(-14) }) })
+      body: JSON.stringify({ type:"chat", sid:sid, page:location.pathname, source: window.leadSource ? leadSource() : "", messages: msgs.slice(-14) }) })
       .then(function(r){ return r.json(); })
       .then(function(j){
         var reply = (j && j.reply) ? j.reply : null;
